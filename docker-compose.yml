@@ -1,0 +1,68 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    ports: ["5672:5672", "15672:15672"]
+    volumes: [rabbitmq-data:/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  orders-db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_DB: orders, POSTGRES_USER: app, POSTGRES_PASSWORD: app }
+    volumes: [orders-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d orders"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  notifications-db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_DB: notifications, POSTGRES_USER: app, POSTGRES_PASSWORD: app }
+    volumes: [notifications-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d notifications"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  order-service:
+    build: ./order-service
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      RABBIT_HOST: rabbitmq
+      DB_URL: jdbc:postgresql://orders-db:5432/orders
+      DB_USER: app
+      DB_PASSWORD: app
+      CORS_ALLOWED_ORIGINS: http://localhost:3000
+    ports: ["8081:8081"]
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+      orders-db: { condition: service_healthy }
+
+  notification-service:
+    build: ./notification-service
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      RABBIT_HOST: rabbitmq
+      DB_URL: jdbc:postgresql://notifications-db:5432/notifications
+      DB_USER: app
+      DB_PASSWORD: app
+      CORS_ALLOWED_ORIGINS: http://localhost:3000
+    ports: ["8082:8082"]
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+      notifications-db: { condition: service_healthy }
+
+  frontend:
+    build: ./frontend
+    ports: ["3000:80"]
+    depends_on: [order-service, notification-service]
+
+volumes:
+  rabbitmq-data:
+  orders-data:
+  notifications-data:

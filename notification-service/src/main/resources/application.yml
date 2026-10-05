@@ -1,0 +1,56 @@
+spring:
+  application.name: notification-service
+  profiles.default: local
+  jpa:
+    hibernate.ddl-auto: validate
+    open-in-view: false
+  flyway.enabled: true
+logging.pattern.level: "%5p [%X{eventId:-}]"
+management:
+  endpoints.web.exposure.include: health,info,metrics,prometheus
+  endpoint.health.show-details: always
+---
+spring:
+  config.activate.on-profile: local
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: ${RABBIT_PORT:5672}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
+    virtual-host: ${RABBIT_VHOST:/}
+    listener.simple:
+      default-requeue-rejected: false
+      retry:
+        enabled: true
+        max-attempts: 3
+        initial-interval: 1000ms
+        multiplier: 2
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/notifications}
+    username: ${DB_USER:app}
+    password: ${DB_PASSWORD:app}
+app.cors.allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+server.port: ${SERVER_PORT:${PORT:8082}}
+---
+spring:
+  config.activate.on-profile: prod
+  rabbitmq:
+    host: ${RABBIT_HOST}
+    port: ${RABBIT_PORT:5671}
+    username: ${RABBIT_USER}
+    password: ${RABBIT_PASSWORD}
+    virtual-host: ${RABBIT_VHOST:/}
+    ssl.enabled: ${RABBIT_SSL:true}
+    listener.simple:
+      default-requeue-rejected: false
+      retry:
+        enabled: true
+        max-attempts: 3
+        initial-interval: 1000ms
+        multiplier: 2
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+app.cors.allowed-origins: ${CORS_ALLOWED_ORIGINS}
+server.port: ${SERVER_PORT:${PORT:8082}}
