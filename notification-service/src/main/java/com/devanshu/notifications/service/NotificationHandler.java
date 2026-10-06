@@ -5,11 +5,14 @@ import com.devanshu.notifications.model.OrderCreatedEvent;
 import com.devanshu.notifications.repo.NotificationRepository;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class NotificationHandler {
+    private static final Logger log = LoggerFactory.getLogger(NotificationHandler.class);
     private final NotificationRepository repo;
     private final NotificationSender sender;
     private final Counter sentCounter;
@@ -39,5 +42,6 @@ public class NotificationHandler {
         n.setMessage(message);
         repo.save(n);
         sentCounter.increment();
+        log.info("[OUTBOX-DEBUG] DELIVERY_SUCCESS eventId={} orderId={}", event.eventId(), event.orderId());
     }
 }

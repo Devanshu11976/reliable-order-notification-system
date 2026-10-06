@@ -44,6 +44,8 @@ public class OrderEventListener {
         }
         MDC.put("eventId", event.eventId().toString());
         try {
+            log.info("[OUTBOX-DEBUG] NOTIFICATION_CONSUMED eventId={} orderId={}",
+                    event.eventId(), event.orderId());
             handler.handle(event);
         } finally {
             MDC.remove("eventId");

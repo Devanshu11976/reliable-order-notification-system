@@ -13,6 +13,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import jakarta.annotation.PostConstruct;
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -33,26 +34,44 @@ public class OutboxPublisher {
                 .register(metrics);
     }
 
+    @PostConstruct
+    void initialized() {
+        log.info("[OUTBOX-DEBUG] OutboxPublisher bean initialized beanName=outboxPublisher");
+    }
+
     @Scheduled(fixedDelay = 2000)
     @Transactional
     public void publishPending() {
-        for (OutboxEvent e : outbox.lockNextBatch()) {
-            try {
-                rabbit.invoke(ops -> {
-                    ops.send(RabbitConfig.EXCHANGE, RabbitConfig.ROUTING_KEY,
-                            MessageBuilder.withBody(e.getPayload().getBytes(StandardCharsets.UTF_8))
-                                    .setContentType("application/json")
-                                    .setMessageId(e.getId().toString())
-                                    .build());
-                    ops.waitForConfirmsOrDie(5000);
-                    return null;
-                });
-                e.setSent(true);
-                outbox.save(e);
-            } catch (Exception ex) {
-                log.warn("Broker unavailable, outbox event {} stays pending: {}", e.getId(), ex.getMessage());
-                // Leave the row pending so it can be retried safely. Do not abort the rest of the batch.
+        log.info("[OUTBOX-DEBUG] PUBLISHER TICK");
+        try {
+            long pendingCount = outbox.countBySentFalse();
+            log.info("[OUTBOX-DEBUG] PENDING COUNT = {}", pendingCount);
+            for (OutboxEvent e : outbox.lockNextBatch()) {
+                try {
+                    log.info("[OUTBOX-DEBUG] PROCESSING EVENT id={} status={}", e.getId(), e.isSent() ? "PUBLISHED" : "PENDING");
+                    rabbit.invoke(ops -> {
+                        log.info("[OUTBOX-DEBUG] PUBLISHING EVENT id={} exchange={} routingKey={}",
+                                e.getId(), RabbitConfig.EXCHANGE, RabbitConfig.ROUTING_KEY);
+                        ops.send(RabbitConfig.EXCHANGE, RabbitConfig.ROUTING_KEY,
+                                MessageBuilder.withBody(e.getPayload().getBytes(StandardCharsets.UTF_8))
+                                        .setContentType("application/json")
+                                        .setMessageId(e.getId().toString())
+                                        .build());
+                        ops.waitForConfirmsOrDie(5000);
+                        return null;
+                    });
+                    log.info("[OUTBOX-DEBUG] RABBITMQ PUBLISH SUCCESS id={}", e.getId());
+                    e.setSent(true);
+                    outbox.saveAndFlush(e);
+                    log.info("[OUTBOX-DEBUG] STATUS UPDATED TO PUBLISHED id={}", e.getId());
+                } catch (Exception ex) {
+                    log.warn("[OUTBOX-DEBUG] PUBLISH FAILED id={} error={}",
+                            e.getId(), ex.getMessage(), ex);
+                    // Leave the row pending so it can be retried safely. Do not abort the rest of the batch.
+                }
             }
+        } catch (Exception ex) {
+            log.error("[OUTBOX-DEBUG] PUBLISHER RUN FAILED error={}", ex.getMessage(), ex);
         }
     }
 }
