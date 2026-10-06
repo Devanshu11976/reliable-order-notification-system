@@ -1,17 +1,23 @@
 spring:
   application.name: notification-service
   profiles.default: local
+
   jpa:
     hibernate.ddl-auto: validate
     open-in-view: false
+
   flyway.enabled: true
+
 logging.pattern.level: "%5p [%X{eventId:-}]"
+
 management:
   endpoints.web.exposure.include: health,info,metrics,prometheus
   endpoint.health.show-details: always
+
 ---
 spring:
   config.activate.on-profile: local
+
   rabbitmq:
     host: ${RABBIT_HOST:localhost}
     port: ${RABBIT_PORT:5672}
@@ -25,16 +31,20 @@ spring:
         max-attempts: 3
         initial-interval: 1000ms
         multiplier: 2
+
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/notifications}
     username: ${DB_USER:app}
     password: ${DB_PASSWORD:app}
+
 app.cors.allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
 server.port: ${SERVER_PORT:${PORT:8082}}
+
 ---
 spring:
   config.activate.on-profile: prod
-    flyway:
+
+  flyway:
     schemas: notification_service
     default-schema: notification_service
     create-schemas: true
@@ -43,6 +53,7 @@ spring:
     properties:
       hibernate:
         default_schema: notification_service
+
   rabbitmq:
     host: ${RABBIT_HOST}
     port: ${RABBIT_PORT:5671}
@@ -57,9 +68,11 @@ spring:
         max-attempts: 3
         initial-interval: 1000ms
         multiplier: 2
+
   datasource:
     url: ${DB_URL}
     username: ${DB_USER}
     password: ${DB_PASSWORD}
+
 app.cors.allowed-origins: ${CORS_ALLOWED_ORIGINS}
 server.port: ${SERVER_PORT:${PORT:8082}}
