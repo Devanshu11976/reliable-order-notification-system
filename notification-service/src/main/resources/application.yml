@@ -34,6 +34,15 @@ server.port: ${SERVER_PORT:${PORT:8082}}
 ---
 spring:
   config.activate.on-profile: prod
+    flyway:
+    schemas: notification_service
+    default-schema: notification_service
+    create-schemas: true
+
+  jpa:
+    properties:
+      hibernate:
+        default_schema: notification_service
   rabbitmq:
     host: ${RABBIT_HOST}
     port: ${RABBIT_PORT:5671}
