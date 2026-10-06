@@ -51,7 +51,7 @@ public class OutboxPublisher {
                 outbox.save(e);
             } catch (Exception ex) {
                 log.warn("Broker unavailable, outbox event {} stays pending: {}", e.getId(), ex.getMessage());
-                return; // keep ordering; already-confirmed rows in this batch still commit
+                // Leave the row pending so it can be retried safely. Do not abort the rest of the batch.
             }
         }
     }
